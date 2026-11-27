@@ -1,4 +1,4 @@
-# CuceiVerse 🎓🌌
+# CuceiVerse 
 
 **CuceiVerse** es una plataforma estudiantil Full-Stack distribuida diseñada para modernizar, unificar y centralizar los servicios académicos, administrativos y de navegación física del centro universitario **CUCEI**. 
 
@@ -6,7 +6,7 @@ La plataforma integra navegación espacial en 2D interactiva acelerada por hardw
 
 ---
 
-## 🏗️ Arquitectura del Proyecto
+##  Arquitectura del Proyecto
 
 El repositorio está estructurado como un sistema distribuido y modular que consta de tres componentes principales:
 
@@ -22,7 +22,7 @@ El repositorio está estructurado como un sistema distribuido y modular que cons
 
 ---
 
-## 🚀 Funcionalidades Clave
+##  Funcionalidades Clave
 
 * **Navegación del Campus 2D interactiva:** Renderizado de mapa dinámico en tiempo real utilizando **PixiJS** con soporte de WebGL. Cuenta con un buscador de rutas optimizado mediante el algoritmo de búsqueda heurística **A* (Pathfinding)** para guiar a los alumnos entre edificios y aulas del centro universitario.
 * **Integración Legacy y Caché Inteligente:** Proxy de autenticación segura vía **JWT** con un sistema de caching avanzado (*Session Snapshot Caching*) que reduce la carga repetitiva de datos en los servidores universitarios.
@@ -31,7 +31,7 @@ El repositorio está estructurado como un sistema distribuido y modular que cons
 
 ---
 
-## 🛠️ Tecnologías y Herramientas Utilizadas
+##  Tecnologías y Herramientas Utilizadas
 
 * **Lenguajes:** TypeScript, JavaScript, Python, C++
 * **Frontend:** React, Tailwind CSS, PixiJS (WebGL Rendering engine)
@@ -42,7 +42,7 @@ El repositorio está estructurado como un sistema distribuido y modular que cons
 
 ---
 
-## 🚀 Instalación y Ejecución
+##  Instalación y Ejecución
 
 Al ser una arquitectura modular, cada servicio se instala y se ejecuta de manera independiente desde su respectivo directorio. Asegúrate de tener instalado **Node.js (v18+)**, **Python 3.9+**, **Docker** y una instancia de **PostgreSQL** activa.
 

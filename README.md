@@ -1,5 +1,20 @@
 # CuceiVerse 
 
+<p align="center">
+  <img src="docs/screenshots/mapa.png" alt="Mapa interactivo del campus en CuceiVerse" width="100%">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/React-20232A?style=flat&logo=react&logoColor=61DAFB" alt="React">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/NestJS-E0234E?style=flat&logo=nestjs&logoColor=white" alt="NestJS">
+  <img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat&logo=postgresql&logoColor=white" alt="PostgreSQL">
+  <img src="https://img.shields.io/badge/Prisma-2D3748?style=flat&logo=prisma&logoColor=white" alt="Prisma">
+  <img src="https://img.shields.io/badge/PixiJS-E72264?style=flat&logo=pixiv&logoColor=white" alt="PixiJS">
+  <img src="https://img.shields.io/badge/Python-3776AB?style=flat&logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=flat&logo=docker&logoColor=white" alt="Docker">
+</p>
+
 **CuceiVerse** es una plataforma estudiantil Full-Stack distribuida diseñada para modernizar, unificar y centralizar los servicios académicos, administrativos y de navegación física del centro universitario **CUCEI**. 
 
 La plataforma integra navegación espacial en 2D interactiva acelerada por hardware, integración asíncrona con sistemas escolares heredados, y funcionalidades dinámicas gamificadas para mejorar la experiencia diaria de la comunidad universitaria.
@@ -28,6 +43,32 @@ El repositorio está estructurado como un sistema distribuido y modular que cons
 * **Integración Legacy y Caché Inteligente:** Proxy de autenticación segura vía **JWT** con un sistema de caching avanzado (*Session Snapshot Caching*) que reduce la carga repetitiva de datos en los servidores universitarios.
 * **Extracción Automatizada de Horarios:** Consumo e importación automática de horarios académicos mediante scripts inteligentes de **Web Scraping** en Python.
 * **Gamificación y Personalización:** Creación y almacenamiento de avatares interactivos para los perfiles estudiantiles.
+* **Asistente virtual:** Chat integrado que responde dudas sobre rutas del campus, horarios, materias y promedio del alumno.
+* **Oferta académica y trámites:** Buscador de materias, profesores y NRC, y guía de trámites escolares con costos, tiempos de respuesta y requisitos.
+* **Perfil RPG:** Panel gamificado con el avance de carrera, créditos y desempeño académico del estudiante.
+
+---
+
+## Capturas de pantalla
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/login.png" alt="Inicio de sesión"><br><sub><b>Inicio de sesión</b> con código y NIP de SIIAU</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/mapa.png" alt="Mapa del campus"><br><sub><b>Mapa isométrico</b> con ruta trazada por A*</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/perfil.png" alt="Perfil RPG y asistente"><br><sub><b>Perfil RPG</b> y asistente virtual</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/avatar.png" alt="Editor de avatar"><br><sub><b>Editor de avatar</b> personalizable</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/oferta-academica.png" alt="Oferta académica"><br><sub><b>Oferta académica</b> con búsqueda de materias</sub></td>
+    <td width="50%" align="center"><img src="docs/screenshots/tramites.png" alt="Guía de trámites"><br><sub><b>Guía de trámites</b> escolares</sub></td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/screenshots/tramite-detalle.png" alt="Detalle de trámite"><br><sub><b>Detalle de trámite</b> con requisitos y pasos</sub></td>
+    <td width="50%"></td>
+  </tr>
+</table>
 
 ---
 

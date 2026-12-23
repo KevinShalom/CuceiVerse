@@ -11,6 +11,7 @@ export class AvatarAssetDownloadLibrary
     private _revision: string;
     private _downloadUrl: string;
     private _assets: IAssetManager;
+    private _loading: Promise<boolean> = null;
 
     constructor(id: string, revision: string, assets: IAssetManager, assetUrl: string)
     {
@@ -42,19 +43,34 @@ export class AvatarAssetDownloadLibrary
         return false;
     }
 
-    public async downloadAsset(): Promise<boolean>
+    /**
+     * Varias imagenes pueden pedir la misma prenda a la vez: todas esperan la
+     * misma carga. Antes la segunda seguia de largo y se dibujaba sin ropa.
+     */
+    public downloadAsset(): Promise<boolean>
     {
-        if(!this._assets || (this._state === AvatarAssetDownloadLibrary.LOADING)) return false;
+        if(!this._assets) return Promise.resolve(false);
 
-        if(this.checkIfAssetLoaded()) return false;
+        if(this.checkIfAssetLoaded()) return Promise.resolve(true);
 
-        this._state = AvatarAssetDownloadLibrary.LOADING;
+        if(!this._loading)
+        {
+            this._state = AvatarAssetDownloadLibrary.LOADING;
 
-        if(!await this._assets.downloadAsset(this._downloadUrl)) return false;
+            this._loading = this._assets.downloadAsset(this._downloadUrl)
+                .then(success =>
+                {
+                    this._state = success ? AvatarAssetDownloadLibrary.LOADED : AvatarAssetDownloadLibrary.NOT_LOADED;
 
-        this._state = AvatarAssetDownloadLibrary.LOADED;
+                    return success;
+                })
+                .finally(() =>
+                {
+                    this._loading = null;
+                });
+        }
 
-        return true;
+        return this._loading;
     }
 
     public get libraryName(): string

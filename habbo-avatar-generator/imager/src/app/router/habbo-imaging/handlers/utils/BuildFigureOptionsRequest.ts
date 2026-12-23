@@ -17,8 +17,8 @@ export const BuildFigureOptionsRequest = (query: RequestQuery) =>
     const figure = GetFigureRequest(query);
     const size = GetSizeRequest(query);
     const setType = GetSetTypeRequest(query);
-    const direction = (GetDirectionRequest(query) || 2);
-    const headDirection = (GetHeadDirectionRequest(query) || direction);
+    const direction = (GetDirectionRequest(query) ?? 2);
+    const headDirection = (GetHeadDirectionRequest(query) ?? direction);
     const action = GetActionRequest(query);
     const gesture = GetGestureRequest(query);
     const dance = GetDanceRequest(query);

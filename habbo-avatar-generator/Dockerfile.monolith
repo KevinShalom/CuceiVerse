@@ -26,11 +26,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app/imager
 
-# Clone the repository instead of copying local files (which don't exist)
-RUN git clone --depth 1 https://github.com/billsonnn/nitro-imager.git .
-
-# Clean install to rebuild natives (canvas) for Node 18
-RUN npm install
+# Usa el imager de este repo: el original no tiene estas correcciones.
+COPY imager/package*.json imager/tsconfig.json imager/config.json imager/index.ts ./
+RUN npm ci
+COPY imager/src ./src
 
 RUN npm run build
 

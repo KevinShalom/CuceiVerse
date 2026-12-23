@@ -43,7 +43,7 @@ El repositorio está estructurado como un sistema distribuido y modular que cons
 * **Integración Legacy y Caché Inteligente:** Proxy de autenticación segura vía **JWT** con un sistema de caching avanzado (*Session Snapshot Caching*) que reduce la carga repetitiva de datos en los servidores universitarios.
 * **Extracción Automatizada de Horarios:** Consumo e importación automática de horarios académicos mediante scripts inteligentes de **Web Scraping** en Python.
 * **Gamificación y Personalización:** Creación y almacenamiento de avatares interactivos para los perfiles estudiantiles.
-* **Asistente virtual:** Chat integrado que responde dudas sobre rutas del campus, horarios, materias y promedio del alumno.
+* **Asistente virtual 100 % local:** Chat integrado que traza rutas, consulta horario, materias y promedio, explica trámites y responde preguntas abiertas sobre la plataforma con un modelo que corre en la propia computadora, sin proveedores externos de IA.
 * **Oferta académica y trámites:** Buscador de materias, profesores y NRC, y guía de trámites escolares con costos, tiempos de respuesta y requisitos.
 * **Perfil RPG:** Panel gamificado con el avance de carrera, créditos y desempeño académico del estudiante.
 
@@ -116,6 +116,14 @@ Este módulo contiene tanto el frontend (React) como el backend principal (NestJ
    ```bash
    npm run start:dev
    ```
+
+#### **Asistente local (opcional)**
+Para que el asistente responda preguntas abiertas, instala [Ollama](https://ollama.com/download) y descarga los modelos (unos 6.5 GB):
+```bash
+ollama pull qwen3:8b
+ollama pull bge-m3
+```
+Se recomienda una tarjeta gráfica con 8 GB de VRAM o más. Con menos, usa `ASSISTANT_CHAT_MODEL="qwen3:1.7b"`. Si Ollama no está activo, el asistente sigue funcionando con sus respuestas fijas y las guías. Las opciones están en `.env.example`.
 
 #### **Frontend (React)**
 1. Navega al directorio:

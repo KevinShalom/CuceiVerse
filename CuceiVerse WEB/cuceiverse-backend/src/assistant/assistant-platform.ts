@@ -8,6 +8,7 @@ export function handlePlatformIntent(
   if (/(avatar|habbo)/.test(normalizedMessage)) {
     return {
       intent: 'platform',
+      fallback: 'generic',
       reply:
         'Para cambiar tu avatar ve a la seccion **Habbo Avatar**, ajusta piezas y colores, y guarda la configuracion.',
       suggestions: [
@@ -22,6 +23,7 @@ export function handlePlatformIntent(
   if (/(mapa|ruta|campus)/.test(normalizedMessage)) {
     return {
       intent: 'platform',
+      fallback: 'generic',
       reply:
         'En el mapa puedes trazar rutas dentro del campus, acercarte al avatar y ubicar edificios, servicios y oficinas clave.',
       suggestions: [
@@ -36,6 +38,7 @@ export function handlePlatformIntent(
   if (/(siiau|vincular|cuenta)/.test(normalizedMessage)) {
     return {
       intent: 'platform',
+      fallback: 'generic',
       reply:
         'La vinculacion con SIIAU ocurre al iniciar sesion con tu codigo y NIP. CUCEIverse usa el snapshot sincronizado y no conserva tu NIP para responder preguntas academicas.',
       suggestions: [
@@ -49,6 +52,7 @@ export function handlePlatformIntent(
 
   return {
     intent: 'platform',
+    fallback: 'generic',
     reply:
       'CUCEIverse integra mapa, oferta academica, horario, perfil RPG, avatar y guia de tramites. Dime que modulo quieres usar y te guio.',
     suggestions: [

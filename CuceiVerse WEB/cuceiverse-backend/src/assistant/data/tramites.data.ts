@@ -432,7 +432,15 @@ export const TRAMITES_DATA: TramiteRecord[] = [
       'Ingresar a SIATSE -> "Trámites disponibles" -> "Solicitud de Licencia".',
       'Para posgrados debe tratarse con su coordinador local.',
     ],
-    aliases: ['licencia', 'solicitud de licencia', 'pausa de estudios'],
+    aliases: [
+      'baja temporal',
+      'dejar de estudiar un semestre',
+      'baja por un semestre',
+      'pausar la carrera',
+      'licencia',
+      'solicitud de licencia',
+      'pausa de estudios',
+    ],
   },
   {
     id: '23',
@@ -451,6 +459,7 @@ export const TRAMITES_DATA: TramiteRecord[] = [
       'El estatus de resolución varía con cortes máximos: 31 Jul (Calendario A) y 16 Ene (Calendario B).',
     ],
     aliases: [
+      'reprobe dos veces la misma materia',
       'artículo 33',
       'articulo 33',
       'solicitud de oportunidad',

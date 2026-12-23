@@ -79,32 +79,37 @@ function handleSpecificDaySchedule(
   };
 }
 
+/** Preguntas que solo se contestan con el snapshot de SIIAU del alumno. */
+function isPersonalAcademicQuestion(normalizedMessage: string): boolean {
+  return (
+    /(promedio|average|credito|reprobad|pendient|materias|cursando|inscritas|este semestre|siguiente clase|siguiente materia)/.test(
+      normalizedMessage,
+    ) || extractDayReference(normalizedMessage) !== null
+  );
+}
+
 export async function handleAcademicIntent(
   userId: string,
   normalizedMessage: string,
   baseContext: AssistantContextState,
   siiauSessionCacheService: SiiauSessionCacheService,
 ): Promise<AssistantChatResponse> {
-  const session = (await siiauSessionCacheService.get(userId)) as SessionEntry;
-  if (session.status !== 'ready' || !session.snapshot) {
+  if (
+    /^(muchas |mil )?gracias\b|^(adios|bye|hasta luego)\b/.test(
+      normalizedMessage,
+    )
+  ) {
     return {
-      intent: 'academic',
-      reply:
-        'Aun no tengo tu snapshot academico listo. Abre Oferta Academica para terminar la sincronizacion con SIIAU.',
-      suggestions: [
-        'Que clases tengo hoy?',
-        'Cual es mi promedio?',
-        'Que materias curso este semestre?',
-      ],
+      intent: 'general',
+      reply: 'Con gusto. Aquí estoy si te surge otra duda.',
+      suggestions: ['Que clases tengo hoy?', 'Como llego a Control Escolar?'],
       context: baseContext,
     };
   }
 
-  const snapshot = session.snapshot;
-  const profile = snapshot.profile;
-
+  // El saludo no necesita datos de SIIAU.
   if (
-    /(hola|buenos dias|buenas tardes|que onda|quien eres|como te llamas)/.test(
+    /\b(hola|buenos dias|buenas tardes|buenas noches|que onda|quien eres|como te llamas)\b/.test(
       normalizedMessage,
     )
   ) {
@@ -120,6 +125,27 @@ export async function handleAcademicIntent(
       context: baseContext,
     };
   }
+
+  const session = (await siiauSessionCacheService.get(userId)) as SessionEntry;
+  if (session.status !== 'ready' || !session.snapshot) {
+    return {
+      intent: 'academic',
+      fallback: isPersonalAcademicQuestion(normalizedMessage)
+        ? undefined
+        : 'generic',
+      reply:
+        'Aun no tengo tu snapshot academico listo. Abre Oferta Academica para terminar la sincronizacion con SIIAU.',
+      suggestions: [
+        'Que clases tengo hoy?',
+        'Cual es mi promedio?',
+        'Que materias curso este semestre?',
+      ],
+      context: baseContext,
+    };
+  }
+
+  const snapshot = session.snapshot;
+  const profile = snapshot.profile;
 
   if (/(promedio|average)/.test(normalizedMessage)) {
     const average = profile?.average ?? snapshot.profile?.average;
@@ -256,6 +282,7 @@ export async function handleAcademicIntent(
 
   return {
     intent: 'academic',
+    fallback: 'generic',
     reply:
       'Puedo consultar tu promedio, creditos, materias inscritas y clases por dia usando tu snapshot academico sincronizado.',
     suggestions: [

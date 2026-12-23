@@ -206,6 +206,7 @@ export async function handleOfferSearchIntent(
       : '';
     return {
       intent: 'academic',
+      fallback: 'weak',
       reply: buildReply(
         `No encontre materias que coincidan con esa busqueda${modalityMessage}.`,
         'Puedes buscar por profesor, materia, edificio o modalidad.',

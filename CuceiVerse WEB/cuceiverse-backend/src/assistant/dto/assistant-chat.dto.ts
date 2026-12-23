@@ -142,6 +142,11 @@ export class AssistantChatDto {
 }
 
 export type AssistantChatResponse = {
+  /**
+   * Uso interno; no se envia al cliente. Marca que ningun manejador supo
+   * contestar: `generic` es un mensaje de relleno y `weak` una busqueda vacia.
+   */
+  fallback?: 'generic' | 'weak';
   reply: string;
   intent: 'navigation' | 'academic' | 'administrative' | 'platform' | 'general';
   suggestions: string[];

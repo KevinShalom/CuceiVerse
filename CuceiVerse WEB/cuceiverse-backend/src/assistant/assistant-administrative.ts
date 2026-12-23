@@ -123,12 +123,12 @@ function resolveAdministrativeCategory(
       aliases: ['constancia', 'constancias', 'kardex'],
     },
     {
-      category: 'RevalidaciÃ³n',
+      category: 'Revalidación',
       aliases: ['revalidacion', 'equivalencia', 'acreditacion'],
     },
-    { category: 'TitulaciÃ³n', aliases: ['titulacion', 'egresado'] },
+    { category: 'Titulación', aliases: ['titulacion', 'egresado'] },
     { category: 'Bajas', aliases: ['baja', 'reingreso'] },
-    { category: 'AcadÃ©mico', aliases: ['licencia', 'validacion'] },
+    { category: 'Académico', aliases: ['licencia', 'validacion'] },
     { category: 'Aclaraciones', aliases: ['articulo', 'agenda', 'aclaracion'] },
     { category: 'Servicios', aliases: ['imss', 'servicio medico'] },
   ];
@@ -450,6 +450,7 @@ export async function handleAdministrativeIntent(
 
     return {
       intent: 'administrative',
+      fallback: 'generic',
       reply: buildReply(
         'Puedo ayudarte con constancias, revalidacion, articulo 33/34, bajas, IMSS y titulacion.',
         'Si me dices el tramite exacto te doy costo, requisitos, tiempos y donde hacerlo.',

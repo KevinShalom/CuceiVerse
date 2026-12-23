@@ -225,13 +225,22 @@ npm run start:prod
 | `ASSISTANT_LLM_ENABLED` | `false` si el servidor no tiene Ollama |
 | `OLLAMA_URL` | Dirección de Ollama, si corre en otra máquina |
 | `HORARIOS_API_URL` | Dirección de Horarios API, si corre aparte |
+| `TRUST_PROXY` | Solo si los límites por IP no distinguen a los usuarios. Por defecto confía en proxies de red privada |
 
 Para generar `JWT_SECRET`:
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-La imagen de Docker no incluye Python ni Chrome, así que el botón que vuelve a descargar la oferta desde SIIAU necesita Horarios API en otro servidor. El resto de la plataforma funciona sin ella.
+La imagen de Docker no incluye Python ni Chrome, así que Horarios API debe correr en otro servidor. Sin ella no funcionan dos cosas: el botón que vuelve a descargar la oferta desde SIIAU y las búsquedas de materias o profesores en el asistente. El resto de la plataforma funciona.
+
+#### Seguridad de acceso
+
+* Las cuentas solo se crean al entrar con un código y NIP válidos de SIIAU.
+* Tras 10 NIP incorrectos, ese código queda bloqueado 15 minutos en esa red. Las entradas correctas no cuentan.
+* El asistente acepta 20 mensajes por minuto por alumno.
+* Los contadores viven en memoria: se reinician con el servidor y no se comparten entre varias instancias.
+* Si tu servidor estuvo en línea con una versión anterior, cambia `JWT_SECRET` al actualizar. Así se cierran las sesiones creadas con el registro abierto que tenía antes.
 
 ### 3. Generador de avatares
 
@@ -250,6 +259,7 @@ En otro proveedor: compila con `npm run build`, publica la carpeta `dist`, redir
 
 - [ ] `AUTH_TEST_ADMIN_ENABLED` está en `false` y `admin` / `admin123` no permite entrar
 - [ ] `JWT_SECRET` no es el valor de ejemplo
+- [ ] `POST https://tu-backend/auth/register` responde 404
 - [ ] `https://tu-backend/health` responde `"db":"connected"`
 - [ ] `https://tu-frontend/habbo-api/settypes` responde con las categorías de ropa
 - [ ] El mapa carga los edificios y el avatar camina en las cuatro direcciones

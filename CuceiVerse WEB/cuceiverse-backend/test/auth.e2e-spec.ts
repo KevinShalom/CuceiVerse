@@ -52,26 +52,21 @@ describe('Auth (e2e)', () => {
     await app.close();
   });
 
-  it('register -> login -> me', async () => {
-    const siiauCode = randStudentCode();
-    const password = 'TestPassw0rd!';
-
-    // REGISTER
+  it('no permite crear cuentas sin pasar por SIIAU', async () => {
     await request(app.getHttpServer())
       .post('/auth/register')
-      .send({ siiauCode, password })
-      .expect((res) => {
-        if (![200, 201].includes(res.status)) {
-          throw new Error(
-            `Expected 200/201, got ${res.status}: ${JSON.stringify(res.body)}`,
-          );
-        }
-      });
+      .send({ siiauCode: randStudentCode(), password: 'TestPassw0rd!' })
+      .expect(404);
+  });
+
+  it('login -> me', async () => {
+    const siiauCode = randStudentCode();
+    const password = 'TestPassw0rd!';
 
     // LOGIN
     const login = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ siiauCode, password })
+      .send({ codigo: siiauCode, nip: password })
       .expect(200);
 
     const token = pickToken(login.body);

@@ -11,10 +11,10 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+import { RateLimitService } from '../security/rate-limit.service';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
 import { UpdateAvatarDto } from './dto/update-avatar.dto';
 
 type ReqUser = {
@@ -31,17 +31,17 @@ type AuthenticatedRequest = Request & { user: ReqUser };
 
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
-
-  @Post('register')
-  register(@Body() dto: RegisterDto) {
-    return this.auth.register(dto);
-  }
+  constructor(
+    private readonly auth: AuthService,
+    private readonly rateLimit: RateLimitService,
+  ) {}
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  login(@Req() req: Request, @Body() dto: LoginDto) {
+    return this.rateLimit.limitCredentials(dto.codigo, req.ip, () =>
+      this.auth.login(dto),
+    );
   }
 
   @UseGuards(JwtAuthGuard)

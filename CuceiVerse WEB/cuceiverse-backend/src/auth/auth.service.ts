@@ -1,5 +1,4 @@
 import {
-  ConflictException,
   Logger,
   InternalServerErrorException,
   Injectable,
@@ -13,7 +12,6 @@ import type { StringValue } from 'ms';
 import { PrismaService } from '../prisma/prisma.service';
 import { SiiauService } from '../siiau/siiau.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
 import { isAdminSiiauCode } from './admin-codes.constants';
 
 type PublicUser = {
@@ -130,29 +128,6 @@ export class AuthService {
 
   private setFastLoginCache(code: string): void {
     this.fastLoginCache.set(code, { validatedAt: Date.now() });
-  }
-
-  async register(dto: RegisterDto) {
-    const exists = await this.prisma.user.findUnique({
-      where: { siiauCode: dto.siiauCode },
-      select: { id: true },
-    });
-    if (exists) throw new ConflictException('siiauCode already registered');
-
-    const passwordHash = await bcrypt.hash(dto.password, 12);
-
-    const user = (await this.prisma.user.create({
-      data: {
-        siiauCode: dto.siiauCode,
-        passwordHash,
-        displayName: dto.displayName,
-        isAdmin: isAdminSiiauCode(dto.siiauCode),
-      },
-      select: publicUserSelect,
-    })) as PublicUser;
-
-    const accessToken = await this.signAccessToken(user);
-    return { accessToken, user };
   }
 
   async login(dto: LoginDto) {

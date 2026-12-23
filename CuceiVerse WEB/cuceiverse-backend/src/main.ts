@@ -1,10 +1,18 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  // Detras de un proxy la IP real viene en X-Forwarded-For. Solo se le cree a
+  // proxies de red privada; si no, cualquiera podria inventar su IP.
+  app.set(
+    'trust proxy',
+    process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal',
+  );
 
   // Evitar 413 (Request Entity Too Large) al guardar layouts grandes.
   // Ajustable por env para producción.

@@ -19,7 +19,7 @@ RUN ./init.sh
 # ==========================================
 # Stage 2: Imager Build (Re-target for Node 18)
 # ==========================================
-FROM node:18-bullseye AS imager-build
+FROM node:20-bullseye AS imager-build
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git python3 make g++ libcairo2-dev libpango1.0-dev libjpeg-dev libgif-dev librsvg2-dev \
     && rm -rf /var/lib/apt/lists/*
@@ -36,7 +36,7 @@ RUN npm run build
 # ==========================================
 # Stage 3: Web Build
 # ==========================================
-FROM node:18-bullseye AS web-build
+FROM node:20-bullseye AS web-build
 WORKDIR /app/web
 
 COPY web/package*.json ./
@@ -50,7 +50,7 @@ RUN npm run build
 # ==========================================
 # Stage 4: Monolith Runner
 # ==========================================
-FROM node:18-bullseye AS runner
+FROM node:20-bullseye AS runner
 
 # Install Runtime Dependencies for Canvas (Imager)
 RUN apt-get update && apt-get install -y --no-install-recommends \

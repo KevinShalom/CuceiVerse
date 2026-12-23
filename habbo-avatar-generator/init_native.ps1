@@ -7,7 +7,6 @@ $ErrorActionPreference = "Stop"
 
 $ASSETS_REPO = "https://github.com/sphynxkitten/nitro-assets.git"
 $ASSETS_BRANCH = "master"
-$IMAGER_REPO = "https://github.com/billsonnn/nitro-imager.git"
 
 $RootDir = (Get-Location).Path
 $DataDir = Join-Path $RootDir "data"
@@ -66,13 +65,7 @@ Pop-Location
 # 6. Setup Imager
 Write-Host "[init_native] Setting up nitro-imager..." -ForegroundColor Cyan
 $ImagerDir = Join-Path $RootDir "imager"
-if (-not (Test-Path $ImagerDir)) { New-Item -ItemType Directory -Path $ImagerDir | Out-Null }
-
-if (-not (Test-Path (Join-Path $ImagerDir ".git"))) {
-    Write-Host "[init_native] Cloning nitro-imager..." -ForegroundColor Cyan
-    git clone --depth 1 $IMAGER_REPO $ImagerDir
-}
-
+# El imager ya viene corregido en este repo: no se clona el original.
 Push-Location $ImagerDir
 Write-Host "[init_native] Installing imager dependencies (requires windows-build-tools/canvas support)..." -ForegroundColor Yellow
 npm install

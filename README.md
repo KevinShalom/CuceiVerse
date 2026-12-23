@@ -77,108 +77,207 @@ El repositorio está estructurado como un sistema distribuido y modular que cons
 * **Lenguajes:** TypeScript, JavaScript, Python, C++
 * **Frontend:** React, Tailwind CSS, PixiJS (WebGL Rendering engine)
 * **Backend:** NestJS, Node.js, Express
+* **Asistente:** node-nlp, Ollama (Qwen3 y BGE-M3)
 * **Base de Datos & ORM:** PostgreSQL, Prisma ORM
 * **Infraestructura y DevOps:** Docker (contenedorización de servicios), Git
 * **Herramientas de Desarrollo:** Postman, Visual Studio Code
 
 ---
 
-##  Instalación y Ejecución
+##  Instalación local
 
-Al ser una arquitectura modular, cada servicio se instala y se ejecuta de manera independiente desde su respectivo directorio. Asegúrate de tener instalado **Node.js (v18+)**, **Python 3.9+**, **Docker** y una instancia de **PostgreSQL** activa.
+| Servicio | Carpeta | Puerto |
+|---|---|---|
+| Frontend (React) | `CuceiVerse WEB/cuceiverse-web` | 5173 |
+| Backend (NestJS) | `CuceiVerse WEB/cuceiverse-backend` | 3001 |
+| Avatares, web (Next.js) | `habbo-avatar-generator/web` | 3000 |
+| Avatares, imager | `habbo-avatar-generator/imager` | 3030 |
+| Horarios API (FastAPI) | `CuceiVerse WEB/cuceiverse-backend/horarios-api` | 8020 |
+| Ollama (opcional) | se instala aparte | 11434 |
 
----
+### Requisitos
 
-### 1. CuceiVerse WEB (Core & Frontend)
+* **Node.js 20.19 o superior** y **PostgreSQL 15 o superior**
+* **Docker** para el generador de avatares (también se puede correr sin Docker)
+* **Python 3.9+ y Google Chrome**, solo para volver a descargar la oferta académica desde SIIAU
+* **Ollama**, solo para que el asistente responda preguntas abiertas
 
-Este módulo contiene tanto el frontend (React) como el backend principal (NestJS).
+```bash
+git clone https://github.com/KevinShalom/CuceiVerse.git
+cd CuceiVerse
+```
 
-#### **Backend (NestJS)**
-1. Navega al directorio:
+### 1. Backend
+
+1. Crea una base de datos vacía en PostgreSQL, por ejemplo `cuceiverse`.
+2. Copia `.env.example` como `.env` y edita al menos estas dos variables:
    ```bash
    cd "CuceiVerse WEB/cuceiverse-backend"
+   cp .env.example .env
    ```
-2. Instala las dependencias:
-   ```bash
-   npm install
-   ```
-3. Configura tus variables de entorno creando un archivo `.env` en la raíz de la carpeta basándote en la base de datos que estés utilizando:
    ```env
    DATABASE_URL="postgresql://usuario:contraseña@localhost:5432/cuceiverse?schema=public"
-   JWT_SECRET="tu_jwt_secret"
+   JWT_SECRET="un-texto-largo-y-aleatorio"
    ```
-4. Genera el cliente de Prisma y ejecuta las migraciones de la base de datos:
+3. Instala, crea las tablas y carga el mapa del campus:
    ```bash
+   npm install
    npx prisma generate
-   npx prisma migrate dev
+   npm run db:migrate:deploy
+   npm run db:seed
    ```
-5. Inicia el servidor en modo desarrollo:
+4. Inicia el servidor:
    ```bash
    npm run start:dev
    ```
+5. Comprueba que responde en `http://localhost:3001/health`. Debe decir `"db":"connected"`.
 
-#### **Asistente local (opcional)**
-Para que el asistente responda preguntas abiertas, instala [Ollama](https://ollama.com/download) y descarga los modelos (unos 6.5 GB):
+**Horarios API:** el backend la inicia solo si encuentra Python. Instala sus dependencias una vez:
+```bash
+pip install -r horarios-api/requirements.txt
+```
+
+### 2. Generador de avatares
+
+Con Docker:
+```bash
+cd habbo-avatar-generator
+docker compose up --build
+```
+La primera vez descarga cerca de 1 GB de recursos y puede tardar varios minutos.
+
+<details>
+<summary>Sin Docker (Windows)</summary>
+
+En PowerShell, dentro de `habbo-avatar-generator`:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\init_native.ps1
+Copy-Item imager\.env.example imager\.env
+Copy-Item web\.env.example web\.env.local
+```
+Después inicia cada parte en su propia terminal:
+```powershell
+cd imager
+npm start
+```
+```powershell
+cd web
+npm install
+npm run dev
+```
+</details>
+
+### 3. Frontend
+
+```bash
+cd "CuceiVerse WEB/cuceiverse-web"
+cp .env.example .env
+npm install
+npm run dev
+```
+Abre `http://localhost:5173`. Se entra con el código y NIP de SIIAU. En desarrollo también existe el usuario de prueba `admin` / `admin123`.
+
+### 4. Asistente local (opcional)
+
+Instala [Ollama](https://ollama.com/download) y descarga los modelos (unos 6.5 GB):
 ```bash
 ollama pull qwen3:8b
 ollama pull bge-m3
 ```
-Se recomienda una tarjeta gráfica con 8 GB de VRAM o más. Con menos, usa `ASSISTANT_CHAT_MODEL="qwen3:1.7b"`. Si Ollama no está activo, el asistente sigue funcionando con sus respuestas fijas y las guías. Las opciones están en `.env.example`.
+Se recomienda una tarjeta gráfica con 8 GB de VRAM o más. Con menos, descarga `qwen3:1.7b` y pon `ASSISTANT_CHAT_MODEL="qwen3:1.7b"` en el `.env` del backend. No uses `qwen3:4b`: contesta con su razonamiento en lugar de la respuesta.
 
-#### **Frontend (React)**
-1. Navega al directorio:
-   ```bash
-   cd "CuceiVerse WEB/cuceiverse-web"
-   ```
-2. Instala las dependencias:
-   ```bash
-   npm install
-   ```
-3. Ejecuta el servidor de desarrollo local:
-   ```bash
-   npm run dev
-   ```
+Sin Ollama el asistente sigue funcionando: rutas, horario, promedio, materias, trámites y las guías de la plataforma no dependen del modelo.
 
 ---
 
-### 2. Horarios API (Microservicio de Scraping)
+##  Despliegue en producción
 
-Este microservicio se encarga de la extracción automatizada de horarios mediante Python.
+Son tres servicios y una base de datos. Despliégalos en este orden, porque el frontend necesita las direcciones de los otros dos.
 
-1. Navega al directorio:
-   ```bash
-   cd "Horarios API"
-   ```
-2. Se recomienda crear e inicializar un entorno virtual:
-   ```bash
-   python -m venv venv
-   # En Windows:
-   .\venv\Scripts\activate
-   # En macOS/Linux:
-   source venv/bin/activate
-   ```
-3. Instala los requerimientos:
-   ```bash
-   pip install -r requirements.txt
-   ```
-4. Ejecuta el servicio:
-   ```bash
-   python main.py
-   ```
+### 1. Base de datos
+
+Cualquier PostgreSQL administrado que acepte **conexiones SSL**, porque el backend las exige cuando `NODE_ENV=production`. Si la dirección principal usa un *pooler*, pon la conexión directa en `DIRECT_URL` para las migraciones.
+
+### 2. Backend
+
+**Con Docker**, usando `CuceiVerse WEB/cuceiverse-backend` como carpeta raíz. El `Dockerfile` aplica las migraciones y carga los datos del campus cada vez que arranca, sin sobrescribir un mapa ya editado.
+
+**Sin Docker:**
+```bash
+npm ci
+npm run build
+npm run db:migrate:deploy
+npm run db:seed
+npm run start:prod
+```
+`DATABASE_URL` debe existir también al compilar.
+
+| Variable | Valor en producción |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Conexión a PostgreSQL |
+| `DIRECT_URL` | Conexión directa, solo si usas *pooler* |
+| `JWT_SECRET` | Texto largo y aleatorio, distinto al de desarrollo |
+| `AUTH_TEST_ADMIN_ENABLED` | `false` |
+| `SIIAU_MODE` | `real` |
+| `SIIAU_DEBUG_FLOW` | `false` |
+| `PORT` | El que asigne el proveedor |
+| `ASSISTANT_LLM_ENABLED` | `false` si el servidor no tiene Ollama |
+| `OLLAMA_URL` | Dirección de Ollama, si corre en otra máquina |
+| `HORARIOS_API_URL` | Dirección de Horarios API, si corre aparte |
+
+Para generar `JWT_SECRET`:
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+La imagen de Docker no incluye Python ni Chrome, así que el botón que vuelve a descargar la oferta desde SIIAU necesita Horarios API en otro servidor. El resto de la plataforma funciona sin ella.
+
+### 3. Generador de avatares
+
+Usa `habbo-avatar-generator` como carpeta raíz y `Dockerfile.monolith` como Dockerfile. Junta los recursos, el imager y la web en un solo contenedor que escucha en el puerto 3000. No necesita variables.
+
+### 4. Frontend
+
+Preparado para **Vercel**, con `CuceiVerse WEB/cuceiverse-web` como carpeta raíz:
+
+1. Define `VITE_API_BASE_URL` con la dirección pública del backend, sin `/` al final. Se fija al compilar: si cambia, hay que volver a desplegar.
+2. En `vercel.json`, cambia el destino de `/habbo-api/(.*)` por la dirección de tu generador de avatares, conservando `/api/$1`.
+
+En otro proveedor: compila con `npm run build`, publica la carpeta `dist`, redirige `/habbo-api/*` a `/api/*` del generador y manda las demás rutas a `index.html`.
+
+### Antes de publicar
+
+- [ ] `AUTH_TEST_ADMIN_ENABLED` está en `false` y `admin` / `admin123` no permite entrar
+- [ ] `JWT_SECRET` no es el valor de ejemplo
+- [ ] `https://tu-backend/health` responde `"db":"connected"`
+- [ ] `https://tu-frontend/habbo-api/settypes` responde con las categorías de ropa
+- [ ] El mapa carga los edificios y el avatar camina en las cuatro direcciones
+- [ ] El asistente contesta "¿cómo cierro sesión?"
 
 ---
 
-### 3. habbo-avatar-generator (Servicio de Gamificación)
+##  Pruebas
 
-Este servicio está preparado para ser levantado rápidamente mediante contenedores Docker.
+```bash
+cd "CuceiVerse WEB/cuceiverse-backend"
+npm test
+```
 
-1. Navega al directorio:
-   ```bash
-   cd "habbo-avatar-generator"
-   ```
-2. Levanta el contenedor de Docker:
-   ```bash
-   docker compose up --build
-   ```
-   *Nota: Esto iniciará el generador de avatares en el puerto configurado dentro de Docker.*
+##  Problemas comunes
 
+| Síntoma | Solución |
+|---|---|
+| `Missing DATABASE_URL` | Falta el `.env` del backend o la variable en el proveedor |
+| El mapa sale vacío | Falta ejecutar `npm run db:seed` |
+| `The server does not support SSL connections` | La base no acepta SSL. En local usa `NODE_ENV=development` |
+| El avatar no aparece | Revisa que el generador esté activo en el puerto 3000 |
+| El avatar conserva ropa incompleta de antes | Recompila el imager (`npm run build`) y reinícialo |
+| El asistente solo da respuestas fijas | Ollama está apagado o falta descargar `qwen3:8b` y `bge-m3` |
+| La oferta académica no se actualiza | Horarios API necesita Python, sus dependencias y Google Chrome |
+
+---
+
+##  Créditos
+
+El generador de avatares se basa en [nitro-imager](https://github.com/billsonnn/nitro-imager) y usa los recursos de [nitro-assets](https://github.com/sphynxkitten/nitro-assets). Los recursos gráficos de Habbo pertenecen a sus dueños. CuceiVerse es un proyecto académico sin fines de lucro.

@@ -288,9 +288,11 @@ export function extractDayReference(
     return { token, label: byToken?.label ?? 'hoy' };
   }
 
+  // Palabras completas: "luna" no es lunes y "marca" no es martes.
+  const words = new Set(normalizedMessage.split(/[\s:]+/));
   return (
     DAY_ALIASES.find((entry) =>
-      entry.aliases.some((alias) => normalizedMessage.includes(alias)),
+      entry.aliases.some((alias) => words.has(alias)),
     ) ?? null
   );
 }

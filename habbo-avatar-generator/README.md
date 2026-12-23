@@ -10,7 +10,7 @@ Una web lista para correr (con Docker) que:
 ## Qué incluye
 
 - `assets-init`: contenedor “init” que descarga un pack de `.nitro` + gamedata (por defecto: `sphynxkitten/nitro-assets`) y prepara una carpeta `data/assets` con **clothes + effects** juntos.
-- `imager`: Nitro Imager (se clona y compila desde `billsonnn/nitro-imager`) con cache local.
+- `imager`: Nitro Imager (basado en `billsonnn/nitro-imager`, con correcciones propias) con cache local.
 - `web`: Next.js (UI + API routes) para construir y randomizar el avatar.
 
 ## Requisitos

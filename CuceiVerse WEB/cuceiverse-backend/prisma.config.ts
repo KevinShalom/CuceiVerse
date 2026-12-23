@@ -4,7 +4,7 @@ import { defineConfig } from 'prisma/config';
 const pooledUrl = process.env.DATABASE_URL;
 const directUrl = process.env.DIRECT_URL;
 
-const url = directUrl ?? pooledUrl;
+const url = directUrl || pooledUrl; // DIRECT_URL vacio cuenta como ausente
 
 if (!url) {
   throw new Error('Missing DATABASE_URL (and optionally DIRECT_URL).');

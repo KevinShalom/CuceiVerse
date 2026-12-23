@@ -38,7 +38,7 @@ const adminPass = process.env.SEED_ADMIN_PASSWORD;
 const shouldSeedPois =
   (process.env.SEED_SKIP_POIS ?? 'false').toLowerCase() !== 'true';
 
-const connectionString = process.env.DIRECT_URL ?? requireEnv('DATABASE_URL');
+const connectionString = process.env.DIRECT_URL || requireEnv('DATABASE_URL');
 const ssl =
   process.env.NODE_ENV === 'production'
     ? { rejectUnauthorized: false }

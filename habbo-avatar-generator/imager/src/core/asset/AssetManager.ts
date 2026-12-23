@@ -105,7 +105,10 @@ export class AssetManager extends NitroManager implements IAssetManager
 
             catch(err)
             {
+                this.logger.error('No se pudo cargar ' + url + ': ' + err.message);
 
+                // Si el archivo no existe no tiene caso reintentar; cualquier otro error si.
+                if(err.code !== 'ENOENT') return false;
             }
         }
 

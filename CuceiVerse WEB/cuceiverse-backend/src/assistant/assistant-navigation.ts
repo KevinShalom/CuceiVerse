@@ -366,6 +366,7 @@ export async function handleNavigationIntent(
   if (!resolved || ranked[0].score < 4) {
     return {
       intent: 'navigation',
+      fallback: 'weak',
       reply: buildReply(
         'No encontre ese destino en el mapa actual.',
         'Prueba con un punto registrado del campus y te guio de inmediato.',

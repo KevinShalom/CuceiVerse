@@ -1,11 +1,12 @@
 import { Canvas, createCanvas } from 'canvas';
 import { Request, Response } from 'express';
-import { createWriteStream, writeFile, WriteStream } from 'fs';
+import { rename, writeFile } from 'fs';
 import * as GIFEncoder from 'gifencoder';
 import { File, FileUtilities, Point } from '../../../../core';
 import { Application } from '../../../Application';
 import { AvatarScaleType, IAvatarImage } from '../../../avatar';
 import { BuildFigureOptionsRequest, BuildFigureOptionsStringRequest, ProcessActionRequest, ProcessDanceRequest, ProcessDirectionRequest, ProcessEffectRequest, ProcessGestureRequest, RequestQuery } from './utils';
+import { IFigureBuildOptions } from './utils/IFigureBuildOptions';
 
 const cache = new Map<string, { buffer: Buffer, contentType: string }>();
 const MAX_CACHE_SIZE = 1000;
@@ -22,6 +23,12 @@ function addToCache(key: string, buffer: Buffer, contentType: string) {
     cache.set(key, { buffer, contentType });
 }
 
+/** Cambia cuando el dibujo cambia, para no reusar imagenes viejas del disco. */
+const RENDER_VERSION = 'v2';
+
+/** Peticiones iguales que llegan a la vez comparten un solo dibujo. */
+const pending = new Map<string, Promise<Buffer>>();
+
 export const HabboImagingRouterGet = async (request: Request<any, any, any, RequestQuery>, response: Response) =>
 {
     const query = request.query;
@@ -29,172 +36,28 @@ export const HabboImagingRouterGet = async (request: Request<any, any, any, Requ
     try
     {
         const buildOptions = BuildFigureOptionsRequest(query);
-        const saveDirectory = (process.env.AVATAR_SAVE_PATH as string);
-        const directory = FileUtilities.getDirectory(saveDirectory);
-        const avatarString = BuildFigureOptionsStringRequest(buildOptions);
         const contentType = ((buildOptions.imageFormat === 'gif') ? 'image/gif' : 'image/png');
+        const key = `${ RENDER_VERSION }.${ BuildFigureOptionsStringRequest(buildOptions) }`;
 
-        // 1. Check Memory Cache
-        const cached = getFromCache(avatarString);
-        if (cached) {
-            response.writeHead(200, { 'Content-Type': cached.contentType }).end(cached.buffer);
-            return;
-        }
+        let buffer = getFromCache(key)?.buffer;
 
-        const saveFile = new File(`${ directory.path }/${ avatarString }.${ buildOptions.imageFormat }`);
-
-        // 2. Check Disk Cache
-        if(saveFile.exists())
+        if(!buffer)
         {
-            const buffer = await FileUtilities.readFileAsBuffer(saveFile.path);
+            let task = pending.get(key);
 
-            if(buffer)
+            if(!task)
             {
-                addToCache(avatarString, buffer, contentType);
-                response
-                    .writeHead(200, {
-                        'Content-Type': contentType
-                    })
-                    .end(buffer);
+                task = loadOrRender(key, query, buildOptions).finally(() => pending.delete(key));
+
+                pending.set(key, task);
             }
 
-            return;
+            buffer = await task;
+
+            addToCache(key, buffer, contentType);
         }
 
-        if(buildOptions.effect > 0)
-        {
-            if(!Application.instance.avatar.effectManager.isAvatarEffectReady(buildOptions.effect))
-            {
-                await Application.instance.avatar.effectManager.downloadAvatarEffect(buildOptions.effect);
-            }
-        }
-        
-        const avatar = await Application.instance.avatar.createAvatarImage(buildOptions.figure, AvatarScaleType.LARGE, 'M');
-        const avatarCanvas = Application.instance.avatar.structure.getCanvas(avatar.getScale(), avatar.mainAction.definition.geometryType);
-
-        ProcessDirectionRequest(query, avatar);
-
-        avatar.initActionAppends();
-
-        ProcessActionRequest(query, avatar);
-        ProcessGestureRequest(query, avatar);
-        ProcessDanceRequest(query, avatar);
-        ProcessEffectRequest(query, avatar);
-
-        avatar.endActionAppends();
-
-        const bgColor = 376510773; // magenta
-
-        const tempCanvas = createCanvas((avatarCanvas.width * buildOptions.size), (avatarCanvas.height * buildOptions.size));
-        const tempCtx = tempCanvas.getContext('2d');
-
-        let encoder: GIFEncoder = null;
-        let stream: WriteStream = null;
-
-        if(buildOptions.imageFormat === 'gif')
-        {
-            encoder = new GIFEncoder(tempCanvas.width, tempCanvas.height);
-            stream = encoder.createReadStream().pipe(createWriteStream(saveFile.path));
-
-            encoder.setTransparent(bgColor);
-            encoder.start();
-            encoder.setRepeat(0);
-            encoder.setDelay(1);
-            encoder.setQuality(10);
-        }
-
-        let totalFrames = 0;
-
-        if(buildOptions.imageFormat !== 'gif')
-        {
-            if(buildOptions.frameNumber > 0) avatar.updateAnimationByFrames(buildOptions.frameNumber);
-
-            totalFrames = 1;
-        }
-        else
-        {
-            totalFrames = ((avatar.getTotalFrameCount() * 2) || 1);
-        }
-
-        for(let i = 0; i < totalFrames; i++)
-        {
-            tempCtx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
-
-            if(totalFrames && (i > 0)) avatar.updateAnimationByFrames(1);
-
-            const canvas = await avatar.getImage(buildOptions.setType, 0, false, buildOptions.size);
-
-            const avatarOffset = new Point();
-            const canvasOffset = new Point();
-
-            canvasOffset.x = ((tempCanvas.width - canvas.width) / 2);
-            canvasOffset.y = ((tempCanvas.height - canvas.height) / 2);
-
-            for(const sprite of avatar.getSprites())
-            {
-                if(sprite.id === 'avatar')
-                {
-                    const layerData = avatar.getLayerData(sprite);
-
-                    avatarOffset.x = sprite.getDirectionOffsetX(buildOptions.direction);
-                    avatarOffset.y = sprite.getDirectionOffsetY(buildOptions.direction);
-
-                    if(layerData)
-                    {
-                        avatarOffset.x += layerData.dx;
-                        avatarOffset.y += layerData.dy;
-                    }
-                }
-            }
-
-            const avatarSize = 64;
-            const sizeOffset = new Point(((canvas.width - avatarSize) / 2), (canvas.height - (avatarSize / 4)));
-
-            ProcessAvatarSprites(tempCanvas, avatar, avatarOffset, canvasOffset.add(sizeOffset), false);
-            tempCtx.drawImage(canvas, avatarOffset.x, avatarOffset.y, canvas.width, canvas.height);
-            ProcessAvatarSprites(tempCanvas, avatar, avatarOffset, canvasOffset.add(sizeOffset), true);
-
-            if(encoder)
-            {
-                encoder.addFrame(tempCtx as any);
-            }
-            else
-            {
-                const buffer = tempCanvas.toBuffer('image/png');
-
-                addToCache(avatarString, buffer, contentType);
-                response
-                    .writeHead(200, {
-                        'Content-Type': 'image/png'
-                    })
-                    .end(buffer);
-
-                writeFile(saveFile.path, buffer, () => {});
-
-                return;
-            }
-        }
-
-        if(encoder) encoder.finish();
-
-        if(stream)
-        {
-            await new Promise((resolve, reject) =>
-            {
-                stream.on('finish', resolve);
-                stream.on('error', reject);
-            });
-        }
-
-        const buffer = await FileUtilities.readFileAsBuffer(saveFile.path);
-
-        if (buffer) addToCache(avatarString, buffer, contentType);
-
-        response
-            .writeHead(200, {
-                'Content-Type': 'image/gif'
-            })
-            .end(buffer);
+        response.writeHead(200, { 'Content-Type': contentType }).end(buffer);
     }
 
     catch(err)
@@ -205,6 +68,138 @@ export const HabboImagingRouterGet = async (request: Request<any, any, any, Requ
             .writeHead(500)
             .end();
     }
+}
+
+async function loadOrRender(key: string, query: RequestQuery, buildOptions: IFigureBuildOptions): Promise<Buffer>
+{
+    const directory = FileUtilities.getDirectory(process.env.AVATAR_SAVE_PATH as string);
+    const saveFile = new File(`${ directory.path }/${ key }.${ buildOptions.imageFormat }`);
+
+    if(saveFile.exists())
+    {
+        const saved = await FileUtilities.readFileAsBuffer(saveFile.path);
+
+        if(saved && saved.length) return saved;
+    }
+
+    const buffer = await renderAvatar(query, buildOptions);
+
+    // Se escribe aparte y se renombra: nadie puede leer un archivo a medias.
+    const temporaryPath = `${ saveFile.path }.${ process.pid }.tmp`;
+
+    writeFile(temporaryPath, buffer, err =>
+    {
+        if(!err) rename(temporaryPath, saveFile.path, () => {});
+    });
+
+    return buffer;
+}
+
+async function renderAvatar(query: RequestQuery, buildOptions: IFigureBuildOptions): Promise<Buffer>
+{
+    if(buildOptions.effect > 0)
+    {
+        if(!Application.instance.avatar.effectManager.isAvatarEffectReady(buildOptions.effect))
+        {
+            await Application.instance.avatar.effectManager.downloadAvatarEffect(buildOptions.effect);
+        }
+    }
+    
+    const avatar = await Application.instance.avatar.createAvatarImage(buildOptions.figure, AvatarScaleType.LARGE, 'M');
+    const avatarCanvas = Application.instance.avatar.structure.getCanvas(avatar.getScale(), avatar.mainAction.definition.geometryType);
+
+    ProcessDirectionRequest(query, avatar);
+
+    avatar.initActionAppends();
+
+    ProcessActionRequest(query, avatar);
+    ProcessGestureRequest(query, avatar);
+    ProcessDanceRequest(query, avatar);
+    ProcessEffectRequest(query, avatar);
+
+    avatar.endActionAppends();
+
+    const bgColor = 376510773; // magenta
+
+    const tempCanvas = createCanvas((avatarCanvas.width * buildOptions.size), (avatarCanvas.height * buildOptions.size));
+    const tempCtx = tempCanvas.getContext('2d');
+
+    let encoder: GIFEncoder = null;
+
+    if(buildOptions.imageFormat === 'gif')
+    {
+        encoder = new GIFEncoder(tempCanvas.width, tempCanvas.height);
+        encoder.setTransparent(bgColor);
+        encoder.start();
+        encoder.setRepeat(0);
+        encoder.setDelay(100);
+        encoder.setQuality(10);
+    }
+
+    let totalFrames = 0;
+
+    if(buildOptions.imageFormat !== 'gif')
+    {
+        if(buildOptions.frameNumber > 0) avatar.updateAnimationByFrames(buildOptions.frameNumber);
+
+        totalFrames = 1;
+    }
+    else
+    {
+        totalFrames = ((avatar.getTotalFrameCount() * 2) || 1);
+    }
+
+    for(let i = 0; i < totalFrames; i++)
+    {
+        tempCtx.clearRect(0, 0, tempCanvas.width, tempCanvas.height);
+
+        if(totalFrames && (i > 0)) avatar.updateAnimationByFrames(1);
+
+        const canvas = await avatar.getImage(buildOptions.setType, 0, false, buildOptions.size);
+
+        const avatarOffset = new Point();
+        const canvasOffset = new Point();
+
+        canvasOffset.x = ((tempCanvas.width - canvas.width) / 2);
+        canvasOffset.y = ((tempCanvas.height - canvas.height) / 2);
+
+        for(const sprite of avatar.getSprites())
+        {
+            if(sprite.id === 'avatar')
+            {
+                const layerData = avatar.getLayerData(sprite);
+
+                avatarOffset.x = sprite.getDirectionOffsetX(buildOptions.direction);
+                avatarOffset.y = sprite.getDirectionOffsetY(buildOptions.direction);
+
+                if(layerData)
+                {
+                    avatarOffset.x += layerData.dx;
+                    avatarOffset.y += layerData.dy;
+                }
+            }
+        }
+
+        const avatarSize = 64;
+        const sizeOffset = new Point(((canvas.width - avatarSize) / 2), (canvas.height - (avatarSize / 4)));
+
+        ProcessAvatarSprites(tempCanvas, avatar, avatarOffset, canvasOffset.add(sizeOffset), false);
+        tempCtx.drawImage(canvas, avatarOffset.x, avatarOffset.y, canvas.width, canvas.height);
+        ProcessAvatarSprites(tempCanvas, avatar, avatarOffset, canvasOffset.add(sizeOffset), true);
+
+        if(encoder)
+        {
+            encoder.addFrame(tempCtx as any);
+        }
+        else
+        {
+            return tempCanvas.toBuffer('image/png');
+        }
+    }
+
+    encoder.finish();
+
+    return Buffer.from((encoder as any).out.getData());
 }
 
 function ProcessAvatarSprites(canvas: Canvas, avatar: IAvatarImage, avatarOffset: Point, canvasOffset: Point, frontSprites: boolean = true)

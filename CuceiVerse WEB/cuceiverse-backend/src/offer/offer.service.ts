@@ -10,6 +10,17 @@ import { ChildProcess, spawn, spawnSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
+import {
+  inferCiclo,
+  OfferCatalog,
+  OfferRecord,
+  OfferSearch,
+  searchCatalog,
+  uniqueByNrc,
+} from './offer-catalog';
+
+const CATALOG_TTL_MS = 5 * 60 * 1000;
+
 export interface ReloadResponse {
   ok: boolean;
   running: boolean;
@@ -18,17 +29,11 @@ export interface ReloadResponse {
   materias?: Record<string, unknown>[];
   hasResult?: boolean;
   lastError?: string | null;
+  ciclo?: string | null;
+  updatedAt?: string | null;
 }
 
-export interface SearchOfertaParams {
-  q?: string;
-  profesor?: string;
-  materia?: string;
-  edificio?: string;
-  dia?: string;
-  hora?: string;
-  limit?: number;
-}
+export type SearchOfertaParams = OfferSearch;
 
 export interface SearchOfertaResponse {
   total: number;
@@ -43,9 +48,12 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
   private readonly horariosApiPath: string;
   private readonly pythonBin: string | null;
   private uvicornProcess: ChildProcess | null = null;
+  private catalog: { value: OfferCatalog; loadedAt: number } | null = null;
+  private catalogRequest: Promise<OfferCatalog | null> | null = null;
 
   constructor(private readonly config: ConfigService) {
-    const rawUrl = this.config.get<string>('HORARIOS_API_URL') ?? 'http://127.0.0.1:8020';
+    const rawUrl =
+      this.config.get<string>('HORARIOS_API_URL') ?? 'http://127.0.0.1:8020';
     this.horariosApiUrl = rawUrl.replace('localhost', '127.0.0.1');
     this.horariosApiPath =
       this.config.get<string>('HORARIOS_API_PATH') ??
@@ -55,7 +63,9 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
   }
 
   private resolvePythonBin(): string | null {
-    const configuredBin = this.config.get<string>('HORARIOS_PYTHON_BIN')?.trim();
+    const configuredBin = this.config
+      .get<string>('HORARIOS_PYTHON_BIN')
+      ?.trim();
     const candidates = [configuredBin, 'python', 'python3'];
 
     for (const candidate of candidates) {
@@ -88,7 +98,9 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
     // 1. Verificar si ya hay algo corriendo en el puerto
     const alreadyUp = await this.isAlive();
     if (alreadyUp) {
-      this.logger.log('Horarios API ya está corriendo en 8020. No se inicia un proceso nuevo.');
+      this.logger.log(
+        'Horarios API ya está corriendo en 8020. No se inicia un proceso nuevo.',
+      );
       return;
     }
 
@@ -141,9 +153,13 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
     // 2. Esperar hasta 15 segundos a que el servicio responda
     const started = await this.waitForService(15_000);
     if (started) {
-      this.logger.log('✅ Horarios API iniciada correctamente en http://127.0.0.1:8020');
+      this.logger.log(
+        '✅ Horarios API iniciada correctamente en http://127.0.0.1:8020',
+      );
     } else {
-      this.logger.warn('⚠️  Horarios API no respondió en 15s. Continuando de todas formas...');
+      this.logger.warn(
+        '⚠️  Horarios API no respondió en 15s. Continuando de todas formas...',
+      );
     }
   }
 
@@ -183,7 +199,10 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
   //  API pública
   // ─────────────────────────────────────────────────────────────
 
-  async reloadOffer(ciclo?: string, centro: string = 'D'): Promise<ReloadResponse> {
+  async reloadOffer(
+    ciclo?: string,
+    centro: string = 'D',
+  ): Promise<ReloadResponse> {
     const url = `${this.horariosApiUrl}/reload`;
     this.logger.log(`Iniciando scrape en background: POST ${url}`);
 
@@ -196,11 +215,13 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
       });
 
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json() as ReloadResponse;
+      return (await response.json()) as ReloadResponse;
     } catch (err) {
-      this.logger.error(`Error al iniciar Horarios API: ${err instanceof Error ? err.message : 'unknown'}`);
+      this.logger.error(
+        `Error al iniciar Horarios API: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
       throw new ServiceUnavailableException(
-        'No se pudo iniciar el servicio de Horarios API. Verifica que esté corriendo en el puerto 8020.',
+        'La descarga desde SIIAU no está disponible en este momento. Puedes seguir consultando la oferta actual.',
       );
     }
   }
@@ -210,9 +231,16 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
       if (!response.ok) throw new Error();
-      return await response.json() as ReloadResponse;
+      const status = (await response.json()) as ReloadResponse;
+      if (!status.running && status.hasResult) this.catalog = null;
+      return status;
     } catch {
-      return { ok: false, running: false, hasResult: false, lastError: 'Horarios API no responde' };
+      return {
+        ok: false,
+        running: false,
+        hasResult: false,
+        lastError: 'Horarios API no responde',
+      };
     }
   }
 
@@ -220,7 +248,7 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
     const url = `${this.horariosApiUrl}/ciclo`;
     try {
       const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
-      return await response.json() as { ciclo: string };
+      return (await response.json()) as { ciclo: string };
     } catch {
       const now = new Date();
       const sufijo = now.getMonth() < 6 ? '10' : '20';
@@ -228,20 +256,85 @@ export class OfferService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  async searchOferta(params: SearchOfertaParams): Promise<SearchOfertaResponse> {
-    const url = new URL(`${this.horariosApiUrl}/search`);
-    for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined && value !== null) {
-        url.searchParams.append(key, String(value));
-      }
+  /** Oferta completa sin repetidos, desde Horarios API o desde su archivo. */
+  async getCatalog(): Promise<OfferCatalog | null> {
+    if (this.catalog && Date.now() - this.catalog.loadedAt < CATALOG_TTL_MS) {
+      return this.catalog.value;
     }
-    
+
+    this.catalogRequest ??= this.loadCatalog().finally(() => {
+      this.catalogRequest = null;
+    });
+    return this.catalogRequest;
+  }
+
+  private async loadCatalog(): Promise<OfferCatalog | null> {
+    const loaded = (await this.readCatalogFromApi()) ?? this.readCatalogFile();
+    if (!loaded) return this.catalog?.value ?? null;
+
+    const materias = uniqueByNrc(loaded.materias);
+    const value: OfferCatalog = {
+      ciclo: inferCiclo(materias) ?? loaded.ciclo,
+      updatedAt: loaded.updatedAt,
+      materias,
+    };
+    this.catalog = { value, loadedAt: Date.now() };
+    return value;
+  }
+
+  private async readCatalogFromApi(): Promise<OfferCatalog | null> {
     try {
-      const response = await fetch(url.toString(), { signal: AbortSignal.timeout(5_000) });
-      if (!response.ok) throw new Error();
-      return await response.json() as SearchOfertaResponse;
+      const response = await fetch(`${this.horariosApiUrl}/reload/status`, {
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (!response.ok) return null;
+      const status = (await response.json()) as ReloadResponse;
+      if (!status.materias?.length) return null;
+      return {
+        ciclo: status.ciclo ?? null,
+        updatedAt: status.updatedAt ?? null,
+        materias: status.materias,
+      };
     } catch {
-      return { total: 0, materias: [], error: 'El servicio de búsqueda no responde' };
+      return null;
     }
+  }
+
+  /** Permite consultar la oferta en servidores sin Python ni Chrome. */
+  private readCatalogFile(): OfferCatalog | null {
+    const read = (name: string): unknown => {
+      try {
+        const file = path.join(this.horariosApiPath, name);
+        return JSON.parse(fs.readFileSync(file, 'utf-8'));
+      } catch {
+        return null;
+      }
+    };
+
+    const materias = read('horarios_cache.json');
+    if (!Array.isArray(materias) || materias.length === 0) return null;
+    const meta = read('horarios_meta.json') as {
+      ciclo?: string;
+      updated_at?: string;
+    } | null;
+    return {
+      ciclo: meta?.ciclo ?? null,
+      updatedAt: meta?.updated_at ?? null,
+      materias: materias as OfferRecord[],
+    };
+  }
+
+  async searchOferta(
+    params: SearchOfertaParams,
+  ): Promise<SearchOfertaResponse> {
+    const catalog = await this.getCatalog();
+    if (!catalog) {
+      return {
+        total: 0,
+        materias: [],
+        error: 'El servicio de búsqueda no responde',
+      };
+    }
+    return searchCatalog(catalog.materias, params);
   }
 }

@@ -31,6 +31,13 @@ export class SiiauFixtureProvider implements SiiauProvider {
         'resultado_horario.json',
       );
 
+    if (!fs.existsSync(fixturePath)) {
+      // Rechazar en vez de lanzar: lanzar aqui tumbaba todo el servidor.
+      return Promise.reject(
+        new Error(`No existe el archivo de prueba ${fixturePath}`),
+      );
+    }
+
     const raw = fs.readFileSync(fixturePath, 'utf-8');
 
     // JSON.parse -> unknown para evitar no-unsafe-assignment

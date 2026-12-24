@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Post,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
@@ -17,6 +18,38 @@ class ReloadOfferDto {
 @UseGuards(AuthGuard('jwt'))
 export class OfferController {
   constructor(private readonly offerService: OfferService) {}
+
+  /**
+   * GET /offer
+   * Oferta académica que usa toda la web, con su calendario y fecha.
+   */
+  @Get()
+  async catalog() {
+    const catalog = await this.offerService.getCatalog();
+    if (!catalog) {
+      throw new ServiceUnavailableException(
+        'Todavía no hay una oferta académica descargada.',
+      );
+    }
+    const { ciclo: cicloActual } = await this.offerService.getCicloActual();
+    return {
+      ciclo: catalog.ciclo,
+      cicloActual,
+      updatedAt: catalog.updatedAt,
+      // Solo lo que muestra la web; las sesiones crudas duplicarian el tamaño.
+      materias: catalog.materias.map((item) => ({
+        NRC: Number(item.NRC),
+        Clave: item.Clave,
+        Materia: item.Materia,
+        CR: item.CR,
+        Hora: item.Hora,
+        Dias: item.Dias,
+        Edificio: item.Edificio,
+        Aula: item.Aula,
+        Profesor: item.Profesor,
+      })),
+    };
+  }
 
   /**
    * POST /offer/reload

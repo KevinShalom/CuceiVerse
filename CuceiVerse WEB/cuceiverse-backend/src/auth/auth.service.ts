@@ -1,5 +1,4 @@
 import {
-  ConflictException,
   Logger,
   InternalServerErrorException,
   Injectable,
@@ -13,7 +12,6 @@ import type { StringValue } from 'ms';
 import { PrismaService } from '../prisma/prisma.service';
 import { SiiauService } from '../siiau/siiau.service';
 import { LoginDto } from './dto/login.dto';
-import { RegisterDto } from './dto/register.dto';
 import { isAdminSiiauCode } from './admin-codes.constants';
 
 type PublicUser = {
@@ -132,27 +130,26 @@ export class AuthService {
     this.fastLoginCache.set(code, { validatedAt: Date.now() });
   }
 
-  async register(dto: RegisterDto) {
-    const exists = await this.prisma.user.findUnique({
-      where: { siiauCode: dto.siiauCode },
-      select: { id: true },
-    });
-    if (exists) throw new ConflictException('siiauCode already registered');
-
-    const passwordHash = await bcrypt.hash(dto.password, 12);
-
-    const user = (await this.prisma.user.create({
-      data: {
-        siiauCode: dto.siiauCode,
-        passwordHash,
-        displayName: dto.displayName,
-        isAdmin: isAdminSiiauCode(dto.siiauCode),
-      },
-      select: publicUserSelect,
-    })) as PublicUser;
-
-    const accessToken = await this.signAccessToken(user);
-    return { accessToken, user };
+  /** Consulta SIIAU en segundo plano; se omite si los datos son recientes. */
+  private startSnapshotPrefetch(
+    user: UserIdAndCode,
+    codigo: string,
+    nip: string,
+  ): void {
+    setTimeout(() => {
+      try {
+        this.siiau.prefetchSessionSnapshot(user.id, { codigo, nip });
+        this.logFlow('Prefetch SIIAU disparado', {
+          userId: user.id,
+          codigo: this.maskCode(user.siiauCode),
+        });
+      } catch (error) {
+        this.logFlow('Prefetch SIIAU fallo al disparar', {
+          userId: user.id,
+          error: error instanceof Error ? error.message : 'unknown',
+        });
+      }
+    }, 0);
   }
 
   async login(dto: LoginDto) {
@@ -184,6 +181,8 @@ export class AuthService {
 
         const accessToken = await this.signAccessToken(existingUser);
         this.setFastLoginCache(loginCode);
+        // Sin esto, volver a entrar no recuperaba una sincronizacion fallida.
+        this.startSnapshotPrefetch(existingUser, loginCode, loginNip);
         return {
           accessToken,
           user: {
@@ -273,28 +272,7 @@ export class AuthService {
       const accessToken = await this.signAccessToken(user);
       this.setFastLoginCache(loginCode);
 
-      setTimeout(() => {
-        try {
-          this.siiau.prefetchSessionSnapshot(user.id, {
-            codigo: loginCode,
-            nip: loginNip,
-          });
-
-          this.logFlow('Prefetch SIIAU disparado', {
-            userId: user.id,
-            siiauCode: user.siiauCode,
-          });
-        } catch (prefetchError) {
-          this.logFlow('Prefetch SIIAU fallo al disparar', {
-            userId: user.id,
-            siiauCode: user.siiauCode,
-            error:
-              prefetchError instanceof Error
-                ? prefetchError.message
-                : 'unknown',
-          });
-        }
-      }, 0);
+      this.startSnapshotPrefetch(user, loginCode, loginNip);
 
       return { accessToken, user };
     } catch (error) {

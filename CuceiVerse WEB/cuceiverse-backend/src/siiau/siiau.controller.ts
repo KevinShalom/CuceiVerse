@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import type { Request } from 'express';
+import { RateLimitService } from '../security/rate-limit.service';
 import { SiiauService } from './siiau.service';
 import type { SiiauSnapshotRequestDto } from './dto/siiau.dto';
 import { SiiauSnapshotMeRequestDto } from './dto/siiau-me.dto';
@@ -15,7 +16,10 @@ type AuthenticatedRequest = Request & {
 @Controller('siiau')
 @UseGuards(AuthGuard('jwt'))
 export class SiiauController {
-  constructor(private readonly siiau: SiiauService) {}
+  constructor(
+    private readonly siiau: SiiauService,
+    private readonly rateLimit: RateLimitService,
+  ) {}
 
   @Get('status')
   status() {
@@ -23,8 +27,13 @@ export class SiiauController {
   }
 
   @Post('snapshot')
-  snapshot(@Body() body: SiiauSnapshotRequestDto) {
-    return this.siiau.fetchSnapshot(body);
+  snapshot(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: SiiauSnapshotRequestDto,
+  ) {
+    return this.rateLimit.limitCredentials(body.codigo, req.ip, () =>
+      this.siiau.fetchSnapshot(body),
+    );
   }
 
   @Post('snapshot/me')
@@ -32,12 +41,14 @@ export class SiiauController {
     @Req() req: AuthenticatedRequest,
     @Body() body: SiiauSnapshotMeRequestDto,
   ) {
-    return this.siiau.fetchSnapshot({
-      codigo: req.user.siiauCode,
-      nip: body.nip,
-      carreraPrefer: body.carreraPrefer,
-      cicloPrefer: body.cicloPrefer,
-    });
+    return this.rateLimit.limitCredentials(req.user.siiauCode, req.ip, () =>
+      this.siiau.fetchSnapshot({
+        codigo: req.user.siiauCode,
+        nip: body.nip,
+        carreraPrefer: body.carreraPrefer,
+        cicloPrefer: body.cicloPrefer,
+      }),
+    );
   }
 
   @Get('session-snapshot')

@@ -96,8 +96,9 @@ export class SiiauSessionCacheService {
     siiauSnapshotRequestedAt: Date | null;
     siiauSnapshotUpdatedAt: Date | null;
   }): SessionSnapshotEntry {
+    // Una carga en curso vive en memoria. Si solo quedo en la BD es porque el
+    // servidor se reinicio a la mitad: nadie la va a terminar.
     const status =
-      row.siiauSnapshotStatus === 'loading' ||
       row.siiauSnapshotStatus === 'ready' ||
       row.siiauSnapshotStatus === 'error' ||
       row.siiauSnapshotStatus === 'idle'

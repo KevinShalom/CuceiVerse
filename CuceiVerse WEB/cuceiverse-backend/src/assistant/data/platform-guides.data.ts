@@ -85,7 +85,7 @@ export const PLATFORM_GUIDES: PlatformGuide[] = [
     id: 'oferta',
     title: 'Buscar en la Oferta Académica',
     content:
-      'En Oferta Académica se busca por materia, profesor, NRC o modalidad (virtual o presencial). Cada resultado muestra la clave, los días, el horario, el edificio, el aula y el profesor. Hay un botón para volver a descargar la oferta más reciente de SIIAU. Desde ahí solo se consulta: la inscripción de materias se hace en SIIAU.',
+      'En Oferta Académica se busca por materia, profesor, NRC o modalidad (virtual o presencial). Cada resultado muestra la clave, los días, el horario, el edificio, el aula y el profesor. Arriba se ve de qué calendario es la oferta y hay un botón para volver a descargar la más reciente de SIIAU. Desde ahí solo se consulta: la inscripción de materias se hace en SIIAU.',
     path: '/subjects',
     aliases: [
       'como busco una materia',
@@ -98,7 +98,7 @@ export const PLATFORM_GUIDES: PlatformGuide[] = [
     id: 'horario',
     title: 'Ver el horario',
     content:
-      'La sección Horario muestra las clases inscritas del alumno según SIIAU. El horario se arma con los datos de la Oferta Académica. Si sale vacío o no carga, hay que abrir Oferta Académica, esperar a que termine la sincronización y volver a Horario.',
+      'La sección Horario muestra las clases inscritas del alumno según SIIAU. El horario se arma con los datos de la Oferta Académica. Si sale vacío, hay que esperar unos segundos a que termine la sincronización con SIIAU. Si sigue sin aparecer, hay que cerrar sesión y volver a entrar.',
     path: '/schedule',
     aliases: [
       'por que no carga mi horario',
@@ -110,7 +110,7 @@ export const PLATFORM_GUIDES: PlatformGuide[] = [
     id: 'perfil-rpg',
     title: 'Perfil RPG',
     content:
-      'El Perfil RPG es un panel gamificado del progreso académico: muestra el avance de carrera, los créditos adquiridos y faltantes, y las materias como habilidades por nivel. La información sale del kardex de SIIAU. Si los datos no están al día, se usa el botón "Sincronizar ahora" de esa misma pantalla.',
+      'El Perfil RPG es un panel gamificado del progreso académico: muestra el avance de carrera, los créditos adquiridos y faltantes, y las materias como habilidades por nivel. La información sale del kardex de SIIAU. Se actualiza al iniciar sesión cuando ya pasaron más de 6 horas desde la última vez.',
     path: '/profile-hud',
     aliases: [
       'que significa el xp',

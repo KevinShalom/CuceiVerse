@@ -76,7 +76,7 @@ export async function loadFigureData(): Promise<any> {
     return CACHE.value.raw;
   }
 
-  const buf = await fs.readFile(path, "utf-8");
+  const buf = await fs.readFile(/*turbopackIgnore: true*/ path, "utf-8");
   const raw = JSON.parse(buf);
   CACHE.value = { raw, loadedAt: now };
   return raw;

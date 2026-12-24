@@ -110,7 +110,7 @@ export const PLATFORM_GUIDES: PlatformGuide[] = [
     id: 'perfil-rpg',
     title: 'Perfil RPG',
     content:
-      'El Perfil RPG es un panel gamificado del progreso académico: muestra el avance de carrera, los créditos adquiridos y faltantes, y las materias como habilidades por nivel. La información sale del kardex de SIIAU. Si los datos no están al día, se usa el botón "Sincronizar ahora" de esa misma pantalla.',
+      'El Perfil RPG es un panel gamificado del progreso académico: muestra el avance de carrera, los créditos adquiridos y faltantes, y las materias como habilidades por nivel. La información sale del kardex de SIIAU. Se actualiza al iniciar sesión cuando ya pasaron más de 6 horas desde la última vez.',
     path: '/profile-hud',
     aliases: [
       'que significa el xp',

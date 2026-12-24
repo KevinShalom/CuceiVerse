@@ -1,11 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
-import {
-  fetchSessionSiiauSnapshot,
-  fetchSnapshotMe,
-  SIIAU_LAST_NIP_STORAGE_KEY,
-} from '../features/siiau/api/siiau';
+import { fetchSessionSiiauSnapshot } from '../features/siiau/api/siiau';
 import { fetchOfferCatalog } from '../features/offer/api/offer';
 import { useAuth } from './useAuth';
 import {
@@ -17,7 +13,12 @@ import {
 } from './AcademicOfferContextStore';
 
 const POLL_INTERVAL_MS = 1500;
-const MAX_POLL_ATTEMPTS = 50;
+// Cubre los reintentos del servidor, que pueden tardar hasta 3 minutos.
+const MAX_POLL_ATTEMPTS = 120;
+// Al entrar, el servidor tarda un momento en empezar a consultar SIIAU.
+const MAX_IDLE_ATTEMPTS = 4;
+const SIGN_IN_AGAIN_MESSAGE =
+  'No se pudieron sincronizar tus datos de SIIAU. Cierra sesión y vuelve a entrar para intentarlo de nuevo.';
 
 function shortToken(token: string | null): string {
   if (!token) return 'null';
@@ -141,67 +142,7 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
 
         let lastKnownRequestedAt: string | null = null;
         let lastKnownUpdatedAt: string | null = null;
-        let attemptedIdleKickoff = false;
-
-        const tryDirectSnapshotFallback = async (reason: string): Promise<boolean> => {
-          const nip = sessionStorage.getItem(SIIAU_LAST_NIP_STORAGE_KEY)?.trim() ?? '';
-          if (!nip) {
-            if (import.meta.env.DEV) {
-              // eslint-disable-next-line no-console
-              console.log('[SIIAU][WEB] fallback snapshot/me omitido: no hay NIP en sessionStorage', {
-                reason,
-              });
-            }
-            return false;
-          }
-
-          if (import.meta.env.DEV) {
-            // eslint-disable-next-line no-console
-            console.log('[SIIAU][WEB] fallback snapshot/me ejecutando', {
-              reason,
-              runSessionVersion,
-              requestedAt: lastKnownRequestedAt,
-              updatedAt: lastKnownUpdatedAt,
-            });
-          }
-
-          try {
-            const directSnapshot = await fetchSnapshotMe(token, nip);
-            if (isStale()) {
-              if (import.meta.env.DEV) {
-                // eslint-disable-next-line no-console
-                console.log('[SIIAU][WEB] fallback snapshot/me descartado por stale session', {
-                  reason,
-                  runSessionVersion,
-                  currentSessionVersion: sessionVersionRef.current,
-                });
-              }
-              return true;
-            }
-
-            const now = new Date().toISOString();
-            setState({
-              status: 'ready',
-              snapshot: directSnapshot,
-              error: null,
-              requestedAt: lastKnownRequestedAt ?? now,
-              updatedAt: now,
-            });
-            return true;
-          } catch (directError) {
-            if (import.meta.env.DEV) {
-              // eslint-disable-next-line no-console
-              console.log('[SIIAU][WEB] fallback snapshot/me fallo', {
-                reason,
-                message:
-                  directError instanceof Error
-                    ? directError.message
-                    : 'No fue posible consultar snapshot/me',
-              });
-            }
-            return false;
-          }
-        };
+        let idleAttempts = 0;
 
         for (let attempt = 0; attempt < MAX_POLL_ATTEMPTS; attempt += 1) {
           try {
@@ -241,22 +182,13 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
               return;
             }
 
-            if (next.status === 'idle' && !attemptedIdleKickoff) {
-              attemptedIdleKickoff = true;
-              const recovered = await tryDirectSnapshotFallback('status-idle');
-              if (recovered) {
-                return;
-              }
-            }
+            if (next.status === 'idle') idleAttempts += 1;
 
-            if (next.status === 'error') {
-              const recovered = await tryDirectSnapshotFallback('status-error');
-              if (recovered) return;
-
+            if (next.status === 'error' || idleAttempts >= MAX_IDLE_ATTEMPTS) {
               setState({
                 status: 'error',
                 snapshot: null,
-                error: next.error ?? 'No fue posible cargar la oferta académica.',
+                error: SIGN_IN_AGAIN_MESSAGE,
                 requestedAt: next.requestedAt,
                 updatedAt: next.updatedAt,
               });
@@ -287,16 +219,10 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
           return;
         }
 
-        const recoveredAfterTimeout = await tryDirectSnapshotFallback('polling-timeout');
-        if (recoveredAfterTimeout) {
-          return;
-        }
-
         setState({
           status: 'error',
           snapshot: null,
-          error:
-            'La carga de oferta académica tardó demasiado. Intenta nuevamente desde Oferta Académica.',
+          error: 'SIIAU está tardando más de lo normal. Intenta de nuevo en unos minutos.',
           requestedAt: lastKnownRequestedAt,
           updatedAt: lastKnownUpdatedAt,
         });

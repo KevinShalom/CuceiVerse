@@ -1,6 +1,7 @@
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import compression from 'compression';
 import { json, urlencoded } from 'express';
 import { AppModule } from './app.module';
 
@@ -13,6 +14,9 @@ async function bootstrap() {
     'trust proxy',
     process.env.TRUST_PROXY ?? 'loopback, linklocal, uniquelocal',
   );
+
+  // La oferta academica pesa mas de 1 MB sin comprimir.
+  app.use(compression());
 
   // Evitar 413 (Request Entity Too Large) al guardar layouts grandes.
   // Ajustable por env para producción.

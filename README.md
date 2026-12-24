@@ -232,7 +232,9 @@ Para generar `JWT_SECRET`:
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
 
-La imagen de Docker no incluye Python ni Chrome, así que Horarios API debe correr en otro servidor. Sin ella no funcionan dos cosas: el botón que vuelve a descargar la oferta desde SIIAU y las búsquedas de materias o profesores en el asistente. El resto de la plataforma funciona.
+La imagen de Docker no incluye Python ni Chrome, así que el botón que vuelve a descargar la oferta desde SIIAU necesita Horarios API en otro servidor. Lo demás funciona sin ella: la página de Oferta, el Horario y las búsquedas del asistente usan la última oferta guardada en `horarios-api/horarios_cache.json`.
+
+Al empezar cada calendario, descarga la oferta nueva con ese botón. La página avisa cuando la que muestra ya no es la actual.
 
 #### Seguridad de acceso
 

@@ -12,6 +12,7 @@ import json
 import os
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException
@@ -40,18 +41,43 @@ _status = {
     "total": 0,
     "ciclo": None,
     "centro": None,
-    "progress": 0
+    "progress": 0,
+    "updated_at": None,
 }
 
-if os.path.exists("horarios_cache.json"):
+CACHE_PATH = "horarios_cache.json"
+META_PATH = "horarios_meta.json"
+
+
+def unicos_por_nrc(datos: list[dict]) -> list[dict]:
+    """SIIAU entrega varias veces la misma sección; el NRC es único por ciclo."""
+    return list({d["NRC"]: d for d in datos if d.get("NRC")}.values())
+
+
+def guardar_json(ruta: str, contenido) -> None:
+    """Escribe aparte y renombra para no dejar un archivo a medias."""
+    temporal = f"{ruta}.tmp"
+    with open(temporal, "w", encoding="utf-8") as f:
+        json.dump(contenido, f, ensure_ascii=False)
+    os.replace(temporal, ruta)
+
+
+if os.path.exists(CACHE_PATH):
     try:
-        with open("horarios_cache.json", "r", encoding="utf-8") as f:
-            cached_data = json.load(f)
+        with open(CACHE_PATH, "r", encoding="utf-8") as f:
+            cached_data = unicos_por_nrc(json.load(f))
             _status["last_result"] = cached_data
             _status["total"] = len(cached_data)
             print(f"[Horarios API] Caché cargado: {len(cached_data)} materias iniciales.")
     except Exception as e:
         print(f"[Horarios API] Error al cargar caché: {e}")
+
+if os.path.exists(META_PATH):
+    try:
+        with open(META_PATH, "r", encoding="utf-8") as f:
+            _status.update({k: v for k, v in json.load(f).items() if k in ("ciclo", "centro", "updated_at")})
+    except Exception as e:
+        print(f"[Horarios API] Error al cargar metadatos: {e}")
 
 
 def normalize_str(s: str) -> str:
@@ -68,21 +94,27 @@ def run_scrape_background(ciclo: str, centro: str):
     global _status
     try:
         print(f"[Horarios API] Iniciando background scrape para {ciclo}...")
-        datos = scrape_oferta(ciclo, centro)
-        _status["last_result"] = datos
-        _status["total"] = len(datos)
-        _status["last_error"] = None
-        
-        with open("horarios_cache.json", "w", encoding="utf-8") as f:
-            json.dump(datos, f, ensure_ascii=False)
-            print(f"[Horarios API] Datos guardados en horarios_cache.json")
+        datos = unicos_por_nrc(scrape_oferta(ciclo, centro))
+        if not datos:
+            raise RuntimeError("SIIAU no devolvió materias para este calendario.")
+
+        meta = {
+            "ciclo": ciclo,
+            "centro": centro,
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }
+        guardar_json(CACHE_PATH, datos)
+        guardar_json(META_PATH, meta)
+        _status.update(meta, last_result=datos, total=len(datos), last_error=None)
+        print(f"[Horarios API] {len(datos)} materias guardadas en {CACHE_PATH}")
     except Exception as e:
         print(f"[Horarios API] Error en background scrape: {e}")
-        _status["last_error"] = str(e)
+        _status["last_error"] = (
+            f"No se pudo descargar el calendario {ciclo} de SIIAU. "
+            "Se conserva la oferta anterior; intenta más tarde."
+        )
     finally:
         _status["running"] = False
-        _status["ciclo"] = ciclo
-        _status["centro"] = centro
 
 
 @app.get("/ciclo")
@@ -104,9 +136,8 @@ async def start_reload(req: ReloadRequest, background_tasks: BackgroundTasks):
     centro = req.centro or "D"
 
     _status["running"] = True
+    # La oferta anterior se conserva hasta tener la nueva: si SIIAU falla, no se pierde.
     _status["last_error"] = None
-    _status["last_result"] = None
-    _status["total"] = 0
 
     background_tasks.add_task(run_scrape_background, ciclo, centro)
 
@@ -129,6 +160,7 @@ def reload_status():
         "total": _status["total"],
         "ciclo": _status["ciclo"],
         "centro": _status["centro"],
+        "updatedAt": _status["updated_at"],
         "materias": _status["last_result"] if not _status["running"] and _status["last_result"] else None
     }
 

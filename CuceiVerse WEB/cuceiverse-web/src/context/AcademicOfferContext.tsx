@@ -6,12 +6,14 @@ import {
   fetchSnapshotMe,
   SIIAU_LAST_NIP_STORAGE_KEY,
 } from '../features/siiau/api/siiau';
+import { fetchOfferCatalog } from '../features/offer/api/offer';
 import { useAuth } from './useAuth';
 import {
   ACADEMIC_OFFER_IDLE_STATE,
   AcademicOfferContext,
-  type AcademicOfferRecord,
+  OFFER_CATALOG_IDLE_STATE,
   type AcademicOfferState,
+  type OfferCatalogState,
 } from './AcademicOfferContextStore';
 
 const POLL_INTERVAL_MS = 1500;
@@ -33,6 +35,7 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
 }) => {
   const { token: authToken } = useAuth();
   const [state, setState] = useState<AcademicOfferState>(ACADEMIC_OFFER_IDLE_STATE);
+  const [catalog, setCatalog] = useState<OfferCatalogState>(OFFER_CATALOG_IDLE_STATE);
   const inFlightRef = useRef<Promise<void> | null>(null);
   const sessionVersionRef = useRef(0);
 
@@ -51,6 +54,29 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
     }
   }, [authToken]);
 
+  const loadCatalog = useCallback(async (token: string) => {
+    setCatalog((prev) => ({ ...prev, status: 'loading', error: null }));
+    try {
+      const { materias, ...info } = await fetchOfferCatalog(token);
+      setCatalog({ ...info, records: materias, status: 'ready', error: null });
+    } catch (error) {
+      // Si ya habia una oferta en pantalla se conserva.
+      setCatalog((prev) => ({
+        ...prev,
+        status: 'error',
+        error:
+          error instanceof Error
+            ? error.message
+            : 'No fue posible cargar la oferta académica.',
+      }));
+    }
+  }, []);
+
+  useEffect(() => {
+    // La oferta es igual para todos: basta cargarla una vez por sesion.
+    if (authToken && catalog.status === 'idle') void loadCatalog(authToken);
+  }, [authToken, catalog.status, loadCatalog]);
+
   const resetAcademicOffer = useCallback(() => {
     setState(ACADEMIC_OFFER_IDLE_STATE);
   }, []);
@@ -58,22 +84,13 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
   const loadAcademicOffer = useCallback(
     async (
       token: string,
-      options?: { force?: boolean; offerRecords?: AcademicOfferRecord[] },
+      options?: { force?: boolean },
     ) => {
       const force = options?.force === true;
-      const nextOfferRecords = options?.offerRecords;
-
-      if (nextOfferRecords && nextOfferRecords.length > 0) {
-        setState((prev) => ({
-          ...prev,
-          offerRecords: nextOfferRecords,
-        }));
-      }
 
       if (!token) {
         setState({
           status: 'error',
-          offerRecords: nextOfferRecords ?? state.offerRecords,
           snapshot: null,
           error: 'No hay sesión activa para cargar la oferta académica.',
           requestedAt: null,
@@ -165,7 +182,6 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
             const now = new Date().toISOString();
             setState({
               status: 'ready',
-              offerRecords: nextOfferRecords ?? state.offerRecords,
               snapshot: directSnapshot,
               error: null,
               requestedAt: lastKnownRequestedAt ?? now,
@@ -217,7 +233,6 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
             if (next.status === 'ready' && next.snapshot) {
               setState({
                 status: 'ready',
-                offerRecords: nextOfferRecords ?? state.offerRecords,
                 snapshot: next.snapshot,
                 error: null,
                 requestedAt: next.requestedAt,
@@ -240,7 +255,6 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
 
               setState({
                 status: 'error',
-                offerRecords: nextOfferRecords ?? state.offerRecords,
                 snapshot: null,
                 error: next.error ?? 'No fue posible cargar la oferta académica.',
                 requestedAt: next.requestedAt,
@@ -257,7 +271,6 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
 
             setState({
               status: 'error',
-              offerRecords: nextOfferRecords ?? state.offerRecords,
               snapshot: null,
               error:
                 error instanceof Error
@@ -281,7 +294,6 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
 
         setState({
           status: 'error',
-          offerRecords: nextOfferRecords ?? state.offerRecords,
           snapshot: null,
           error:
             'La carga de oferta académica tardó demasiado. Intenta nuevamente desde Oferta Académica.',
@@ -299,7 +311,7 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
       inFlightRef.current = promise;
       await promise;
     },
-    [state.offerRecords, state.status],
+    [state.status],
   );
 
   useEffect(() => {
@@ -311,11 +323,13 @@ export const AcademicOfferProvider: React.FC<{ children: ReactNode }> = ({
 
   const value = useMemo(
     () => ({
-      state,
+      state: { ...state, offerRecords: catalog.records },
+      catalog,
+      loadCatalog,
       loadAcademicOffer,
       resetAcademicOffer,
     }),
-    [state, loadAcademicOffer, resetAcademicOffer],
+    [state, catalog, loadCatalog, loadAcademicOffer, resetAcademicOffer],
   );
 
   return (
